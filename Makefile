@@ -5,7 +5,7 @@ lint:
 	@ ~/go/bin/golangci-lint run --fix --deadline=10s
 
 snapshot:
-	@ goreleaser --snapshot --skip-publish --rm-dist
+	@ goreleaser release --snapshot --clean
 
 tag:
 	@ git tag -f -a ${TAG} -m ${TAG}

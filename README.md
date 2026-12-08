@@ -56,6 +56,12 @@ Both of the sub-commands can also control some parameters of `restreamer` librar
 - Execute `go build -o restreamer cmd/restreamer/main.go` to create a binary that can be executed on your local machine.
 - To build for a different system set the `GOOS`, `GOARCH` and other target specific environmental variables before executing the above command.  The complete list of valid combinations can be found [here](https://golang.org/doc/install/source#environment).  Example to build for an ARM linux set-top box you need to execute `GOOS=linux GOARCH=arm GOARM=6 go build...`
 
+## Releases
+
+Push a version tag such as `v0.9.2` to build and publish a GitHub release. The tag determines the version; commits do not need a particular format. Release notes list commits since the previous version tag.
+
+Release archives cover Linux (386, amd64, armv5, armv6, armv7, arm64, mips and mipsle), Windows (386, amd64 and arm64), and macOS (amd64 and arm64). Linux MIPS archives are provided in hard-float and soft-float variants; select the one supported by your device. Linux ARMv5 uses software floating point; ARMv6 and ARMv7 use hardware floating point. Each release includes SHA-256 checksums. With GoReleaser v2 installed, run `make snapshot` to build the same archives locally without publishing them.
+
 ## Using the library in your code
 
 All the heavy lifting happens in the [restreamer](https://github.com/shaunschembri/restreamer/tree/main/pkg/restream) package and the stream is returned to the calling code through an `io.Writer` so it can be easily consumed by other applications.  While the [restreamer app](https://github.com/shaunschembri/restreamer/tree/main/internal/restreamer) is a complete and simple enough example an ever simpler example to download a stream to disk is shown below
