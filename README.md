@@ -51,7 +51,7 @@ Both of the sub-commands can also control some parameters of `restreamer` librar
 ```
 
 ## Building restreamer
-- Install go `v1.16` or later. You can obtain the binaries for you operating from [here](https://golang.org/dl/)
+- Install Go `v1.26` or later. You can obtain the binaries for your operating system from [here](https://go.dev/dl/).
 - Clone this repo with `git clone https://github.com/shaunschembri/restreamer`
 - Execute `go build -o restreamer cmd/restreamer/main.go` to create a binary that can be executed on your local machine.
 - To build for a different system set the `GOOS`, `GOARCH` and other target specific environmental variables before executing the above command.  The complete list of valid combinations can be found [here](https://golang.org/doc/install/source#environment).  Example to build for an ARM linux set-top box you need to execute `GOOS=linux GOARCH=arm GOARM=6 go build...`
