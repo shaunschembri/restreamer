@@ -2,6 +2,7 @@ package hls
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -34,7 +35,7 @@ func (m Master) WithPlaylist(playlist *Playlist) *Master {
 func (m Master) Info() string {
 	infoStr := fmt.Sprintf("Master | Bandwidth: %3.1fMb/s", float32(m.variantBandwidth)/mbDivider)
 	if m.resolution != "" {
-		infoStr += fmt.Sprintf(" | Resolution: %s", m.resolution)
+		infoStr += " | Resolution: " + m.resolution
 	}
 
 	return infoStr
@@ -52,7 +53,12 @@ func (m *Master) selectVariant(streamSpeed uint32) error {
 	var targetVariant *m3u8.Variant
 	minDiff := streamSpeed
 
-	for _, variant := range m.playlist.playlist.(*m3u8.MasterPlaylist).Variants {
+	playlist, ok := m.playlist.playlist.(*m3u8.MasterPlaylist)
+	if !ok {
+		return errors.New("playlist is not a master playlist")
+	}
+
+	for _, variant := range playlist.Variants {
 		if variant.Bandwidth > m.maxBandwidth || variant.Bandwidth > streamSpeed {
 			continue
 		}

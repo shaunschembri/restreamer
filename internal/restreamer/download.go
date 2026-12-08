@@ -15,7 +15,7 @@ import (
 var downloadCmd = &cobra.Command{
 	Use:   "download",
 	Short: "Download and save stream",
-	Run: func(cmd *cobra.Command, args []string) {
+	Run: func(cmd *cobra.Command, _ []string) {
 		streamID, _ := cmd.Flags().GetString("stream-id")
 		fileName, _ := cmd.Flags().GetString("filename")
 		if fileName == "" {

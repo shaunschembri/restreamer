@@ -49,7 +49,7 @@ func (r Restream) displayStats() {
 		float64(r.streamedBytes)/mbDivider, float64(r.currentBandwidth)/mbDivider)
 
 	if r.decrypter != nil {
-		statsString += fmt.Sprintf(" | Decrypter %s", r.decrypter.info())
+		statsString += " | Decrypter " + r.decrypter.info()
 	}
 
 	log.Printf("%s | Playlist Type: %s", statsString, r.SegmentProvider.Info())

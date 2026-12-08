@@ -50,8 +50,17 @@ func (r Request) Do(ctx context.Context, requestURL string) (*http.Response, err
 	}
 }
 
+func (r Request) ResolveReference(uri string, referenceURL *url.URL) (*url.URL, error) {
+	parsedURI, err := url.Parse(uri)
+	if err != nil {
+		return nil, fmt.Errorf("cannot parse segment uri %s: %w", uri, err)
+	}
+
+	return referenceURL.ResolveReference(parsedURI), nil
+}
+
 func (r Request) attemptRequest(context context.Context, requestURL string) (*http.Response, error) {
-	request, err := http.NewRequestWithContext(context, "GET", requestURL, nil)
+	request, err := http.NewRequestWithContext(context, http.MethodGet, requestURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("error creating request: %w", err)
 	}
@@ -72,13 +81,4 @@ func (r Request) attemptRequest(context context.Context, requestURL string) (*ht
 	}
 
 	return response, nil
-}
-
-func (r Request) ResolveReference(uri string, referenceURL *url.URL) (*url.URL, error) {
-	parsedURI, err := url.Parse(uri)
-	if err != nil {
-		return nil, fmt.Errorf("cannot parse segment uri %s: %w", uri, err)
-	}
-
-	return referenceURL.ResolveReference(parsedURI), nil
 }

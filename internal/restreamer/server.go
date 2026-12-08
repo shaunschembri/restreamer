@@ -12,7 +12,7 @@ import (
 var serverCmd = &cobra.Command{
 	Use:   "server",
 	Short: "Start HTTP server",
-	Run: func(cmd *cobra.Command, args []string) {
+	Run: func(_ *cobra.Command, _ []string) {
 		addr := fmt.Sprintf("%s:%d", viper.GetString("server.address"), viper.GetInt("server.port"))
 
 		http.HandleFunc("/", httpStream)

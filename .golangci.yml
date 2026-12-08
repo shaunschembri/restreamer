@@ -1,30 +1,55 @@
+version: "2"
+
 linters:
-  enable-all: true
+  default: all
   disable:
-  - gochecknoinits
-  - gochecknoglobals
-  - goconst
-  - wsl
-  - lll
-  - goerr113
-  - goprintffuncname
-  - gomnd
-  - nlreturn
-  - gosec
-  - exhaustivestruct
-  - interfacer
-  - maligned
-  - scopelint
-  - golint
+    # No dependency allowlist is configured.
+    - depguard
+    - err113
+    - exhaustruct
+    - exhaustruct_v5
+    - gochecknoglobals
+    - gochecknoinits
+    - gosec
+    - gomodguard
+    - ireturn
+    - lll
+    - mnd
+    - nlreturn
+    - noinlineerr
+    - recvcheck
+    - wsl
+    - wsl_v5
+  settings:
+    nestif:
+      min-complexity: 10
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
 
-output:
-  format: tab
-
-run:
-  timeout: 10s
-
-linters-settings:
-  nestif:
-    min-complexity: 10
-  gci:
-    local-prefixes: github.com/shaunschembri/restreamer
+formatters:
+  enable:
+    - gci
+    - gofmt
+    - gofumpt
+    - goimports
+  settings:
+    gci:
+      sections:
+        - standard
+        - default
+        - prefix(github.com/shaunschembri/restreamer)
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$

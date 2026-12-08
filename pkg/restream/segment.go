@@ -58,7 +58,7 @@ func (r *Restream) writeSegment(ctx context.Context, url string) error {
 	defer response.Body.Close()
 
 	if r.Writer == nil {
-		return fmt.Errorf("stopping streaming as writer is nil")
+		return errors.New("stopping streaming as writer is nil")
 	}
 
 	reader := bufio.NewReaderSize(response.Body, r.ReadBufferSize)
@@ -113,17 +113,18 @@ func (r *Restream) decrypt(payload []byte, bytesRead int) ([]byte, error) {
 	return payload[:bytesRead], nil
 }
 
+//nolint:containedctx // The io.Writer interface cannot pass the context to Write.
 type writerCtx struct {
 	ctx    context.Context
 	writer io.Writer
 }
 
-func (w *writerCtx) Write(p []byte) (int, error) {
+func (w *writerCtx) Write(payload []byte) (int, error) {
 	if err := w.ctx.Err(); err != nil {
 		return 0, fmt.Errorf("context error: %w", err)
 	}
 
-	n, err := w.writer.Write(p)
+	n, err := w.writer.Write(payload)
 	if err != nil {
 		return n, fmt.Errorf("write error: %w", err)
 	}

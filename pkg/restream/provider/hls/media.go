@@ -34,7 +34,7 @@ func (m Media) Info() string {
 	return "Media"
 }
 
-func (m *Media) Get(ctx context.Context, bandwidth uint32) ([]provider.Segment, time.Duration, error) {
+func (m *Media) Get(ctx context.Context, _ uint32) ([]provider.Segment, time.Duration, error) {
 	playlist, err := GetPlaylist(ctx, m.request, m.playlistURL)
 	if err != nil {
 		return nil, 0, err

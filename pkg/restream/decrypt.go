@@ -13,7 +13,7 @@ import (
 )
 
 type decrypter interface {
-	decrypt([]byte) ([]byte, error)
+	decrypt(payload []byte) ([]byte, error)
 	init(ctx context.Context) error
 	info() string
 }
@@ -26,7 +26,7 @@ type aes128 struct {
 	mode       cipher.BlockMode
 }
 
-func (a aes128) info() string {
+func (a *aes128) info() string {
 	return "AES128"
 }
 

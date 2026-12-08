@@ -1,8 +1,21 @@
+GOLANGCI_LINT_VERSION := v2.15.0
+GOLANGCI_LINT_HOST := $(shell go env GOHOSTOS)-$(shell go env GOHOSTARCH)
+GOLANGCI_LINT_DIR := $(CURDIR)/.tools/golangci-lint/$(GOLANGCI_LINT_VERSION)/$(GOLANGCI_LINT_HOST)
+GOLANGCI_LINT := $(GOLANGCI_LINT_DIR)/golangci-lint
+
+.PHONY: build lint snapshot tag
+
 build:
 	@ go build -o restreamer -ldflags="-s -w" cmd/restreamer/main.go
 
-lint:
-	@ ~/go/bin/golangci-lint run --fix --deadline=10s
+lint: $(GOLANGCI_LINT)
+	@ "$(GOLANGCI_LINT)" run
+
+$(GOLANGCI_LINT):
+	@ mkdir -p "$(GOLANGCI_LINT_DIR)"
+	@ set -e; installer=$$(mktemp); trap 'rm -f "$$installer"' EXIT; \
+		curl -fsSL "https://raw.githubusercontent.com/golangci/golangci-lint/$(GOLANGCI_LINT_VERSION)/install.sh" -o "$$installer"; \
+		sh "$$installer" -b "$(GOLANGCI_LINT_DIR)" "$(GOLANGCI_LINT_VERSION)"
 
 snapshot:
 	@ goreleaser release --snapshot --clean

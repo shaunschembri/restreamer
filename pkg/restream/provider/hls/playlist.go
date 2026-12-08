@@ -27,13 +27,13 @@ func GetPlaylist(ctx context.Context, request request.Request, playlistURL strin
 	}
 	defer response.Body.Close()
 
-	pl, listType, err := m3u8.DecodeFrom(response.Body, true)
+	parsedPlaylist, listType, err := m3u8.DecodeFrom(response.Body, true)
 	if err != nil {
 		return nil, fmt.Errorf("failed to decode playlist: %w", err)
 	}
 
 	return &Playlist{
-		playlist:     pl,
+		playlist:     parsedPlaylist,
 		ListType:     listType,
 		referenceURL: response.Request.URL,
 	}, nil
