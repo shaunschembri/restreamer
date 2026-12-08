@@ -27,6 +27,7 @@ func NewMedia(request request.Request) *Media {
 
 func (m Media) WithPlaylistURL(playlistURL string) *Media {
 	m.playlistURL = playlistURL
+
 	return &m
 }
 
@@ -48,6 +49,7 @@ func (m *Media) Get(ctx context.Context, _ uint32) ([]provider.Segment, time.Dur
 	newSegmentsFound := false
 	mediaSeq := mediaPlaylist.SeqNo
 	segments := make([]provider.Segment, 0)
+
 	for _, mediaSegment := range mediaPlaylist.Segments {
 		if mediaSegment != nil {
 			if mediaSeq > m.lastMediaSeq {

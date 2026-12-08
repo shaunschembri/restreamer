@@ -34,6 +34,7 @@ func (r *Restream) init(ctx context.Context, playlistURL string) error {
 	if r.MaxBandwidth == 0 {
 		r.MaxBandwidth = defaultBandwidth
 	}
+
 	r.currentBandwidth = r.MaxBandwidth
 
 	if r.ReadBufferSize == 0 {

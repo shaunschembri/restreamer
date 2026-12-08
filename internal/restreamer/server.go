@@ -18,6 +18,7 @@ var serverCmd = &cobra.Command{
 		http.HandleFunc("/", httpStream)
 
 		log.Printf("Starting HTTP server on %s", addr)
+
 		if err := http.ListenAndServe(addr, nil); err != nil {
 			log.Fatalln(err)
 		}
@@ -38,8 +39,10 @@ func httpStream(writer http.ResponseWriter, request *http.Request) {
 	streamID := request.URL.Path[1:]
 
 	log.Printf("Starting to restream stream with id %s", streamID)
+
 	if err := start(request.Context(), writer, streamID); err != nil {
 		log.Println(err.Error())
+
 		return
 	}
 

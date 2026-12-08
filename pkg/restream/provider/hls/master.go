@@ -29,6 +29,7 @@ func NewMaster(request request.Request, maxBandwidth uint32) *Master {
 
 func (m Master) WithPlaylist(playlist *Playlist) *Master {
 	m.playlist = playlist
+
 	return &m
 }
 
@@ -51,6 +52,7 @@ func (m *Master) Get(ctx context.Context, bandwidth uint32) ([]provider.Segment,
 
 func (m *Master) selectVariant(streamSpeed uint32) error {
 	var targetVariant *m3u8.Variant
+
 	minDiff := streamSpeed
 
 	playlist, ok := m.playlist.playlist.(*m3u8.MasterPlaylist)

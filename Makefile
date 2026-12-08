@@ -9,7 +9,7 @@ build:
 	@ go build -o restreamer -ldflags="-s -w" cmd/restreamer/main.go
 
 lint: $(GOLANGCI_LINT)
-	@ "$(GOLANGCI_LINT)" run
+	@ "$(GOLANGCI_LINT)" run --fix
 
 $(GOLANGCI_LINT):
 	@ mkdir -p "$(GOLANGCI_LINT_DIR)"

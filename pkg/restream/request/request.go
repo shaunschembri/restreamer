@@ -32,6 +32,7 @@ func (r Request) Do(ctx context.Context, requestURL string) (*http.Response, err
 			if err != nil || response == nil {
 				log.Printf("request to %s failed with error %v. Will retry in 1 second", requestURL, err)
 				time.Sleep(time.Second)
+
 				continue
 			}
 
@@ -42,6 +43,7 @@ func (r Request) Do(ctx context.Context, requestURL string) (*http.Response, err
 			if response.StatusCode != http.StatusNotFound {
 				log.Printf("request to %s failed with status code %d. Will retry in 1 second", requestURL, response.StatusCode)
 				time.Sleep(time.Second)
+
 				continue
 			}
 
@@ -64,6 +66,7 @@ func (r Request) attemptRequest(context context.Context, requestURL string) (*ht
 	if err != nil {
 		return nil, fmt.Errorf("error creating request: %w", err)
 	}
+
 	request.Header.Add("User-Agent", r.userAgent)
 	request.Header.Add("Accept-Encoding", "gzip")
 
@@ -77,6 +80,7 @@ func (r Request) attemptRequest(context context.Context, requestURL string) (*ht
 		if err != nil {
 			return nil, fmt.Errorf("failed to create gzip reader: %w", err)
 		}
+
 		response.Body = reader
 	}
 

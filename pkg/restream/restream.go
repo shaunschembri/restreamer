@@ -20,6 +20,7 @@ func (r Restream) Start(ctx context.Context, playlistURL string) error {
 
 	segmentsContext, cancel := context.WithCancel(ctx)
 	defer cancel()
+
 	go r.getSegments(segmentsContext)
 
 	for {
@@ -35,6 +36,7 @@ func (r Restream) Start(ctx context.Context, playlistURL string) error {
 		select {
 		case <-ctx.Done():
 			r.displayStats()
+
 			return nil
 		case err := <-r.errors:
 			return err
@@ -57,6 +59,7 @@ func (r Restream) displayStats() {
 
 func (r *Restream) detectStream(ctx context.Context, playlistURL, userAgent string, maxBandwidth uint32) (provider.Provider, error) {
 	request := request.New(userAgent)
+
 	playlist, err := hls.GetPlaylist(ctx, request, playlistURL)
 	if err != nil {
 		return nil, fmt.Errorf("cannot get playlist: %w", err)

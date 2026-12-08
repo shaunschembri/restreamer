@@ -51,6 +51,7 @@ func bindFlagToConfig(cmd *cobra.Command, flag, configPath string) {
 	if pflag == nil {
 		pflag = cmd.PersistentFlags().Lookup(flag)
 	}
+
 	if pflag == nil {
 		log.Fatalf("flag %s not found", flag)
 	}

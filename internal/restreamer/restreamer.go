@@ -20,6 +20,7 @@ func start(ctx context.Context, writer io.Writer, streamID string) error {
 	}
 
 	streams := viper.GetStringMapString("streams")
+
 	streamURL, ok := streams[streamID]
 	if !ok {
 		return fmt.Errorf("url for stream with id %s not found in config", streamID)

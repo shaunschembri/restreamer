@@ -30,6 +30,7 @@ func (r *Restream) getSegments(ctx context.Context) {
 
 				if err := r.decrypter.init(ctx); err != nil {
 					r.errors <- fmt.Errorf("error initiating decrypter %s: %w", r.decrypter.info(), err)
+
 					return
 				}
 
@@ -38,11 +39,13 @@ func (r *Restream) getSegments(ctx context.Context) {
 			default:
 				r.decrypter = nil
 				r.errors <- fmt.Errorf("key method %s is not supported", segment.KeyMethod)
+
 				return
 			}
 
 			if err := r.writeSegment(ctx, segment.URL); err != nil {
 				r.errors <- err
+
 				return
 			}
 		}
@@ -51,6 +54,7 @@ func (r *Restream) getSegments(ctx context.Context) {
 
 func (r *Restream) writeSegment(ctx context.Context, url string) error {
 	request := request.New(r.UserAgent)
+
 	response, err := request.Do(ctx, url)
 	if err != nil {
 		return fmt.Errorf("request failed: %w", err)
@@ -63,11 +67,13 @@ func (r *Restream) writeSegment(ctx context.Context, url string) error {
 
 	reader := bufio.NewReaderSize(response.Body, r.ReadBufferSize)
 	startTime := time.Now()
+
 	if _, err := reader.Peek(r.ReadBufferSize); err != nil {
 		if !errors.Is(err, io.EOF) {
 			return fmt.Errorf("error filling buffer: %w", err)
 		}
 	}
+
 	r.currentBandwidth = uint32(float64(reader.Buffered()*8) / time.Since(startTime).Seconds())
 
 	segmentSize := 0
@@ -79,6 +85,7 @@ func (r *Restream) writeSegment(ctx context.Context, url string) error {
 		if errors.Is(readErr, io.EOF) {
 			break
 		}
+
 		if err != nil {
 			return fmt.Errorf("error reading stream: %w", err)
 		}

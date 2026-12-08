@@ -15,11 +15,9 @@ linters:
     - ireturn
     - lll
     - mnd
-    - nlreturn
     - noinlineerr
     - recvcheck
     - wsl
-    - wsl_v5
   settings:
     nestif:
       min-complexity: 10
