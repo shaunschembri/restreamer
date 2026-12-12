@@ -78,11 +78,10 @@ func (r *Restream) writeSegment(ctx context.Context, url string) error {
 	r.currentBandwidth = uint32(float64(reader.Buffered()*8) / time.Since(startTime).Seconds())
 	r.stateMu.Unlock()
 
-	writer := NewStreamWriter(ctx, r.Writer)
-	return r.copySegment(reader, writer)
+	return r.copySegment(ctx, reader, r.Writer)
 }
 
-func (r *Restream) copySegment(reader io.Reader, writer io.Writer) error {
+func (r *Restream) copySegment(ctx context.Context, reader io.Reader, writer io.Writer) error {
 	buffer := make([]byte, decrypterBuffer)
 	var lastBlock []byte
 
@@ -101,13 +100,13 @@ func (r *Restream) copySegment(reader io.Reader, writer io.Writer) error {
 		}
 
 		if r.decrypter != nil {
-			if err := r.writePayload(writer, lastBlock); err != nil {
+			if err := r.writePayload(ctx, writer, lastBlock); err != nil {
 				return err
 			}
 			lastBlock = append(lastBlock[:0], decryptedPayload[len(decryptedPayload)-aes.BlockSize:]...)
 			decryptedPayload = decryptedPayload[:len(decryptedPayload)-aes.BlockSize]
 		}
-		if err := r.writePayload(writer, decryptedPayload); err != nil {
+		if err := r.writePayload(ctx, writer, decryptedPayload); err != nil {
 			return err
 		}
 	}
@@ -116,13 +115,16 @@ func (r *Restream) copySegment(reader io.Reader, writer io.Writer) error {
 		if err != nil {
 			return err
 		}
-		return r.writePayload(writer, payload)
+		return r.writePayload(ctx, writer, payload)
 	}
 
 	return nil
 }
 
-func (r *Restream) writePayload(writer io.Writer, payload []byte) error {
+func (r *Restream) writePayload(ctx context.Context, writer io.Writer, payload []byte) error {
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("context error: %w", err)
+	}
 	if len(payload) == 0 {
 		return nil
 	}
@@ -172,25 +174,23 @@ func (r *Restream) decrypt(payload []byte, bytesRead int) ([]byte, error) {
 	return payload[:bytesRead], nil
 }
 
-//nolint:containedctx // The io.Writer interface cannot pass the context to Write.
-type writerCtx struct {
-	ctx    context.Context
-	writer io.Writer
+type streamWriterFunc func([]byte) (int, error)
+
+func (write streamWriterFunc) Write(payload []byte) (int, error) {
+	return write(payload)
 }
 
-func (w *writerCtx) Write(payload []byte) (int, error) {
-	if err := w.ctx.Err(); err != nil {
-		return 0, fmt.Errorf("context error: %w", err)
-	}
-
-	n, err := w.writer.Write(payload)
-	if err != nil {
-		return n, fmt.Errorf("write error: %w", err)
-	}
-
-	return n, nil
-}
-
+// NewStreamWriter adapts a context and writer to io.Writer for existing callers.
+// Cancellation is checked before each write; it cannot interrupt a blocked write.
 func NewStreamWriter(ctx context.Context, writer io.Writer) io.Writer {
-	return &writerCtx{ctx: ctx, writer: writer}
+	return streamWriterFunc(func(payload []byte) (int, error) {
+		if err := ctx.Err(); err != nil {
+			return 0, fmt.Errorf("context error: %w", err)
+		}
+		n, err := writer.Write(payload)
+		if err != nil {
+			return n, fmt.Errorf("write error: %w", err)
+		}
+		return n, nil
+	})
 }
