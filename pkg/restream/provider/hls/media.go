@@ -91,6 +91,7 @@ func (m *Media) Get(ctx context.Context, _ uint32) ([]provider.Segment, time.Dur
 
 	// Reload playlist according to https://tools.ietf.org/html/draft-pantos-http-live-streaming-19#section-6.3.4
 	reloadPlaylistAfter := time.Duration(mediaPlaylist.TargetDuration * float64(time.Second))
+
 	if !newSegmentsFound {
 		reloadPlaylistAfter /= 2
 	}
@@ -115,11 +116,13 @@ func (m *Media) segment(mediaSegment *m3u8.MediaSegment, key *m3u8.Key, playlist
 	segment := provider.Segment{URL: url.String(), KeyMethod: "NONE", Duration: mediaSegment.Duration}
 
 	segment.KeyChanged = mediaSegment.Key != nil
+
 	if key == nil {
 		return segment, nil
 	}
 
 	segment.KeyMethod = key.Method
+
 	if key.URI != "" {
 		keyURL, err := m.request.ResolveReference(key.URI, playlist.referenceURL)
 		if err != nil {
@@ -130,6 +133,7 @@ func (m *Media) segment(mediaSegment *m3u8.MediaSegment, key *m3u8.Key, playlist
 	}
 
 	segment.IV = key.IV
+
 	if segment.KeyMethod == "AES-128" && segment.IV == "" {
 		segment.IV = fmt.Sprintf("%032x", seq)
 	}

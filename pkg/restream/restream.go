@@ -15,6 +15,7 @@ import (
 
 func (r Restream) Start(ctx context.Context, playlistURL string) error {
 	stream := &session{Restream: r}
+
 	if err := stream.init(ctx, playlistURL); err != nil {
 		return err
 	}

@@ -46,6 +46,7 @@ func (a *aes128) init(ctx context.Context) error {
 	}
 
 	ivText := strings.TrimPrefix(strings.TrimPrefix(a.iv, "0x"), "0X")
+
 	if len(ivText) == 0 || len(ivText) > 32 {
 		return fmt.Errorf("invalid AES-128 IV length %d", len(ivText))
 	}
@@ -81,6 +82,7 @@ func (a *aes128) fetchKey(ctx context.Context) ([]byte, error) {
 
 func (a *aes128) decrypt(payload []byte) ([]byte, error) {
 	payloadSize := len(payload)
+
 	if payloadSize%aes.BlockSize != 0 {
 		return nil, fmt.Errorf("payload size is not a multiple of %d", aes.BlockSize)
 	}

@@ -35,6 +35,7 @@ func (m Master) WithPlaylist(playlist *Playlist) *Master {
 
 func (m Master) Info() string {
 	infoStr := fmt.Sprintf("Master | Bandwidth: %3.1fMb/s", float32(m.variantBandwidth)/mbDivider)
+
 	if m.resolution != "" {
 		infoStr += " | Resolution: " + m.resolution
 	}
@@ -70,6 +71,7 @@ func (m *Master) selectVariant(streamSpeed uint32) error {
 		}
 
 		diff := streamSpeed - variant.Bandwidth
+
 		if diff >= minDiff && targetVariant != nil {
 			continue
 		}

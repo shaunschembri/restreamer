@@ -44,6 +44,7 @@ func (r *session) prepareDecrypter(ctx context.Context, segment provider.Segment
 	switch segment.KeyMethod {
 	case "AES-128":
 		decryptor := &aes128{iv: segment.IV, keyURL: segment.KeyURL, request: request.New(r.UserAgent)}
+
 		if r.keyURL == segment.KeyURL && !segment.KeyChanged {
 			decryptor.key = r.key
 		}
@@ -64,9 +65,11 @@ func (r *session) prepareDecrypter(ctx context.Context, segment provider.Segment
 	r.stateMu.Lock()
 
 	r.decrypterInfo = ""
+
 	if r.decrypter != nil {
 		r.decrypterInfo = r.decrypter.info()
 	}
+
 	r.stateMu.Unlock()
 
 	return nil
@@ -183,6 +186,7 @@ func unpad(block []byte) ([]byte, error) {
 	}
 
 	padding := int(block[len(block)-1])
+
 	if padding == 0 || padding > aes.BlockSize {
 		return nil, errors.New("invalid PKCS#7 padding")
 	}

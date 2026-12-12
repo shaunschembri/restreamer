@@ -19,6 +19,7 @@ func (a *app) newDownloadCommand() (*cobra.Command, error) {
 		Short: "Download and save stream",
 		RunE:  a.download,
 	}
+
 	cmd.Flags().StringP("download-path", "d", ".", "path to store downloaded media")
 	cmd.Flags().StringP("filename", "f", "", "filename of downloaded media")
 	cmd.Flags().StringP("stream-id", "s", "", "stream id")
@@ -44,6 +45,7 @@ func (a *app) download(cmd *cobra.Command, _ []string) error {
 	}
 
 	fileName, _ := cmd.Flags().GetString("filename")
+
 	if fileName == "" {
 		if streamID == "." || streamID == ".." || strings.ContainsAny(streamID, `/\`) {
 			return fmt.Errorf("invalid stream id %q for generated filename", streamID)

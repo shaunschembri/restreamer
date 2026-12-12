@@ -15,9 +15,12 @@ func (a *app) newServerCommand() (*cobra.Command, error) {
 		Short: "Start HTTP server",
 		RunE: func(_ *cobra.Command, _ []string) error {
 			addr := fmt.Sprintf("%s:%d", a.config.GetString("server.address"), a.config.GetInt("server.port"))
+
 			mux := http.NewServeMux()
 			mux.HandleFunc("/", a.httpStream)
+
 			server := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second}
+
 			log.Printf("Starting HTTP server on %s", addr)
 
 			if err := server.ListenAndServe(); err != nil {

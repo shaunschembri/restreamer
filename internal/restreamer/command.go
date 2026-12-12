@@ -39,6 +39,7 @@ func newRootCommand() (*cobra.Command, error) {
 			return application.readConfig(configFile)
 		},
 	}
+
 	root.PersistentFlags().StringVarP(&configFile, "config", "c", "", "config file")
 	root.PersistentFlags().Float64P("max-bandwidth", "m", 10, "max bandwidth in mb/sec")
 	root.PersistentFlags().Float64P("read-buffer", "b", 1, "read buffer in MB")
