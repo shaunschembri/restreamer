@@ -23,6 +23,7 @@ type aes128 struct {
 	keyURL  string
 	request request.Request
 	mode    cipher.BlockMode
+	key     []byte
 }
 
 func (a *aes128) info() string {
@@ -30,21 +31,16 @@ func (a *aes128) info() string {
 }
 
 func (a *aes128) init(ctx context.Context) error {
-	keyFileResponse, err := a.request.Do(ctx, a.keyURL)
-	if err != nil {
-		return fmt.Errorf("request failed: %w", err)
-	}
-	defer keyFileResponse.Body.Close()
+	if len(a.key) == 0 {
+		key, err := a.fetchKey(ctx)
+		if err != nil {
+			return err
+		}
 
-	key, err := io.ReadAll(io.LimitReader(keyFileResponse.Body, 17))
-	if err != nil {
-		return fmt.Errorf("cannot read key from %s: %w", a.keyURL, err)
-	}
-	if len(key) != 16 {
-		return fmt.Errorf("AES-128 key must contain 16 bytes, got %d", len(key))
+		a.key = key
 	}
 
-	block, err := aes.NewCipher(key)
+	block, err := aes.NewCipher(a.key)
 	if err != nil {
 		return fmt.Errorf("cannot create new AES cipher: %w", err)
 	}
@@ -53,6 +49,7 @@ func (a *aes128) init(ctx context.Context) error {
 	if len(ivText) == 0 || len(ivText) > 32 {
 		return fmt.Errorf("invalid AES-128 IV length %d", len(ivText))
 	}
+
 	iv, err := hex.DecodeString(fmt.Sprintf("%032s", ivText))
 	if err != nil {
 		return fmt.Errorf("cannot decode IV %q: %w", a.iv, err)
@@ -63,6 +60,25 @@ func (a *aes128) init(ctx context.Context) error {
 	return nil
 }
 
+func (a *aes128) fetchKey(ctx context.Context) ([]byte, error) {
+	keyFileResponse, err := a.request.Do(ctx, a.keyURL)
+	if err != nil {
+		return nil, fmt.Errorf("request failed: %w", err)
+	}
+	defer keyFileResponse.Body.Close()
+
+	key, err := io.ReadAll(io.LimitReader(keyFileResponse.Body, 17))
+	if err != nil {
+		return nil, fmt.Errorf("cannot read key from %s: %w", a.keyURL, err)
+	}
+
+	if len(key) != 16 {
+		return nil, fmt.Errorf("AES-128 key must contain 16 bytes, got %d", len(key))
+	}
+
+	return key, nil
+}
+
 func (a *aes128) decrypt(payload []byte) ([]byte, error) {
 	payloadSize := len(payload)
 	if payloadSize%aes.BlockSize != 0 {
@@ -70,5 +86,6 @@ func (a *aes128) decrypt(payload []byte) ([]byte, error) {
 	}
 
 	a.mode.CryptBlocks(payload, payload)
+
 	return payload, nil
 }

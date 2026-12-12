@@ -10,5 +10,8 @@ var version string
 
 func main() {
 	log.Printf("Starting restreamer %s", version)
-	restreamer.Main()
+
+	if err := restreamer.Main(); err != nil {
+		log.Fatal(err)
+	}
 }

@@ -16,24 +16,30 @@ const (
 )
 
 type Restream struct {
-	UserAgent        string
-	MaxBandwidth     uint32
-	Writer           io.Writer
-	SegmentProvider  provider.Provider
-	ReadBufferSize   int
+	UserAgent       string
+	MaxBandwidth    uint32
+	Writer          io.Writer
+	SegmentProvider provider.Provider
+	ReadBufferSize  int
+}
+
+type session struct {
+	Restream
+
 	streamedBytes    int64
 	currentBandwidth uint32
 	segments         chan provider.Segment
 	errors           chan error
 	decrypter        decrypter
-	stateMu          *sync.Mutex
+	stateMu          sync.Mutex
 	decrypterInfo    string
+	keyURL           string
+	key              []byte
 }
 
-func (r *Restream) init(ctx context.Context, playlistURL string) error {
+func (r *session) init(ctx context.Context, playlistURL string) error {
 	r.segments = make(chan provider.Segment, 1024)
 	r.errors = make(chan error, 1024)
-	r.stateMu = &sync.Mutex{}
 
 	if r.MaxBandwidth == 0 {
 		r.MaxBandwidth = defaultBandwidth

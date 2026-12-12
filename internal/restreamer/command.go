@@ -1,7 +1,7 @@
 package restreamer
 
 import (
-	"log"
+	"fmt"
 	"os"
 	"path/filepath"
 
@@ -9,54 +9,79 @@ import (
 	"github.com/spf13/viper"
 )
 
-var cfgFile string
-
-var rootCmd = &cobra.Command{
-	Use: "restreamer",
+type app struct {
+	config *viper.Viper
 }
 
-func Main() {
-	if err := rootCmd.Execute(); err != nil {
-		log.Fatal(err)
+func Main() error {
+	cmd, err := newRootCommand()
+	if err != nil {
+		return err
 	}
+
+	if err := cmd.Execute(); err != nil {
+		return fmt.Errorf("execute command: %w", err)
+	}
+
+	return nil
 }
 
-func initConfig() {
-	if cfgFile != "" {
-		viper.SetConfigFile(cfgFile)
+func newRootCommand() (*cobra.Command, error) {
+	application := &app{config: viper.New()}
+
+	var configFile string
+
+	root := &cobra.Command{
+		Use:           "restreamer",
+		SilenceErrors: true,
+		SilenceUsage:  true,
+		PersistentPreRunE: func(_ *cobra.Command, _ []string) error {
+			return application.readConfig(configFile)
+		},
+	}
+	root.PersistentFlags().StringVarP(&configFile, "config", "c", "", "config file")
+	root.PersistentFlags().Float64P("max-bandwidth", "m", 10, "max bandwidth in mb/sec")
+	root.PersistentFlags().Float64P("read-buffer", "b", 1, "read buffer in MB")
+
+	for _, name := range []string{"max-bandwidth", "read-buffer"} {
+		if err := application.config.BindPFlag(name, root.PersistentFlags().Lookup(name)); err != nil {
+			return nil, fmt.Errorf("bind %s: %w", name, err)
+		}
+	}
+
+	download, err := application.newDownloadCommand()
+	if err != nil {
+		return nil, err
+	}
+
+	server, err := application.newServerCommand()
+	if err != nil {
+		return nil, err
+	}
+
+	root.AddCommand(download, server)
+
+	return root, nil
+}
+
+func (a *app) readConfig(configFile string) error {
+	if configFile != "" {
+		a.config.SetConfigFile(configFile)
 	} else {
-		viper.SetConfigName("restreamer")
-		viper.SetConfigType("yaml")
-		viper.AddConfigPath(filepath.Join(os.Getenv("HOME"), ".restreamer"))
+		a.config.SetConfigName("restreamer")
+		a.config.SetConfigType("yaml")
+
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return fmt.Errorf("find home directory: %w", err)
+		}
+
+		a.config.AddConfigPath(filepath.Join(home, ".restreamer"))
 	}
 
-	if err := viper.ReadInConfig(); err != nil {
-		log.Fatal("restreamer.yaml not found...exiting")
-	}
-}
-
-func init() {
-	cobra.OnInitialize(initConfig)
-
-	rootCmd.PersistentFlags().StringVarP(&cfgFile, "config", "c", "", "config file")
-	rootCmd.PersistentFlags().Float64P("max-bandwidth", "m", 10, "max bandwidth in mb/sec")
-	rootCmd.PersistentFlags().Float64P("read-buffer", "b", 1, "read buffer in MB")
-
-	bindFlagToConfig(rootCmd, "max-bandwidth", "max-bandwidth")
-	bindFlagToConfig(rootCmd, "read-buffer", "read-buffer")
-}
-
-func bindFlagToConfig(cmd *cobra.Command, flag, configPath string) {
-	pflag := cmd.Flags().Lookup(flag)
-	if pflag == nil {
-		pflag = cmd.PersistentFlags().Lookup(flag)
+	if err := a.config.ReadInConfig(); err != nil {
+		return fmt.Errorf("read configuration: %w", err)
 	}
 
-	if pflag == nil {
-		log.Fatalf("flag %s not found", flag)
-	}
-
-	if err := viper.BindPFlag(configPath, pflag); err != nil {
-		log.Fatal(err)
-	}
+	return nil
 }

@@ -14,9 +14,21 @@ type Request struct {
 	userAgent string
 }
 
+var transport = func() *http.Transport {
+	base, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return &http.Transport{Proxy: http.ProxyFromEnvironment, ResponseHeaderTimeout: 15 * time.Second}
+	}
+
+	transport := base.Clone()
+	transport.ResponseHeaderTimeout = 15 * time.Second
+
+	return transport
+}()
+
 func New(userAgent string) Request {
 	return Request{
-		client:    &http.Client{},
+		client:    &http.Client{Transport: transport},
 		userAgent: userAgent,
 	}
 }
@@ -25,16 +37,24 @@ func (r Request) Do(ctx context.Context, requestURL string) (*http.Response, err
 	if err := validateURL(requestURL); err != nil {
 		return nil, err
 	}
+
+	delay := time.Second
+
 	for {
 		if ctx.Err() != nil {
 			return nil, fmt.Errorf("request to %s aborted: %w", requestURL, ctx.Err())
 		}
+
 		response, err := r.attemptRequest(ctx, requestURL)
 		if err != nil || response == nil {
-			log.Printf("request to %s failed with error %v. Will retry in 1 second", requestURL, err)
-			if err := waitRetry(ctx); err != nil {
+			log.Printf("request to %s failed with error %v. Will retry in %v", requestURL, err, delay)
+
+			if err := waitRetry(ctx, delay); err != nil {
 				return nil, err
 			}
+
+			delay = nextDelay(delay)
+
 			continue
 		}
 
@@ -43,11 +63,16 @@ func (r Request) Do(ctx context.Context, requestURL string) (*http.Response, err
 		}
 
 		response.Body.Close()
+
 		if retryableStatus(response.StatusCode) {
-			log.Printf("request to %s failed with status code %d. Will retry in 1 second", requestURL, response.StatusCode)
-			if err := waitRetry(ctx); err != nil {
+			log.Printf("request to %s failed with status code %d. Will retry in %v", requestURL, response.StatusCode, delay)
+
+			if err := waitRetry(ctx, delay); err != nil {
 				return nil, err
 			}
+
+			delay = nextDelay(delay)
+
 			continue
 		}
 
@@ -60,9 +85,11 @@ func validateURL(requestURL string) error {
 	if err != nil {
 		return fmt.Errorf("invalid request URL %q: %w", requestURL, err)
 	}
+
 	if parsedURL.Host == "" || (parsedURL.Scheme != "http" && parsedURL.Scheme != "https") {
 		return fmt.Errorf("unsupported request URL %q", requestURL)
 	}
+
 	return nil
 }
 
@@ -70,9 +97,14 @@ func retryableStatus(status int) bool {
 	return status == http.StatusTooManyRequests || status == http.StatusRequestTimeout || status >= http.StatusInternalServerError
 }
 
-func waitRetry(ctx context.Context) error {
-	timer := time.NewTimer(time.Second)
+func nextDelay(delay time.Duration) time.Duration {
+	return min(delay*2, 30*time.Second)
+}
+
+func waitRetry(ctx context.Context, delay time.Duration) error {
+	timer := time.NewTimer(delay)
 	defer timer.Stop()
+
 	select {
 	case <-ctx.Done():
 		return fmt.Errorf("retry cancelled: %w", ctx.Err())
@@ -95,6 +127,7 @@ func (r Request) attemptRequest(context context.Context, requestURL string) (*ht
 	if err != nil {
 		return nil, fmt.Errorf("error creating request: %w", err)
 	}
+
 	request.Header.Add("User-Agent", r.userAgent)
 
 	response, err := r.client.Do(request)

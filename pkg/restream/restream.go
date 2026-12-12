@@ -14,26 +14,32 @@ import (
 )
 
 func (r Restream) Start(ctx context.Context, playlistURL string) error {
-	if err := r.init(ctx, playlistURL); err != nil {
+	stream := &session{Restream: r}
+	if err := stream.init(ctx, playlistURL); err != nil {
 		return err
 	}
 
 	segmentsContext, cancel := context.WithCancel(ctx)
+
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		r.getSegments(segmentsContext)
+
+		stream.getSegments(segmentsContext)
 		cancel()
 	}()
+
 	defer func() { cancel(); <-done }()
-	return r.run(ctx, segmentsContext)
+
+	return stream.run(ctx, segmentsContext, done)
 }
 
-func (r *Restream) run(ctx, segmentsContext context.Context) error {
+func (r *session) run(ctx, segmentsContext context.Context, done <-chan struct{}) error {
 	for {
 		r.stateMu.Lock()
 		bandwidth := r.currentBandwidth
 		r.stateMu.Unlock()
+
 		segments, sleepTime, err := r.SegmentProvider.Get(segmentsContext, bandwidth)
 		if err != nil {
 			select {
@@ -41,6 +47,7 @@ func (r *Restream) run(ctx, segmentsContext context.Context) error {
 				return workerErr
 			default:
 			}
+
 			return streamError(ctx, err)
 		}
 
@@ -48,9 +55,14 @@ func (r *Restream) run(ctx, segmentsContext context.Context) error {
 			return streamError(ctx, err)
 		}
 
+		if r.complete() {
+			return r.drain(ctx, done)
+		}
+
 		select {
 		case <-ctx.Done():
 			r.displayStats()
+
 			return nil
 		case err := <-r.errors:
 			return err
@@ -60,14 +72,39 @@ func (r *Restream) run(ctx, segmentsContext context.Context) error {
 	}
 }
 
+func (r *session) complete() bool {
+	complete, ok := r.SegmentProvider.(interface{ Complete() bool })
+
+	return ok && complete.Complete()
+}
+
+func (r *session) drain(ctx context.Context, done <-chan struct{}) error {
+	close(r.segments)
+
+	select {
+	case err := <-r.errors:
+		return err
+	case <-ctx.Done():
+		return nil
+	case <-done:
+		select {
+		case err := <-r.errors:
+			return err
+		default:
+			return nil
+		}
+	}
+}
+
 func streamError(ctx context.Context, err error) error {
 	if ctx.Err() == nil {
 		return fmt.Errorf("stream failed: %w", err)
 	}
+
 	return nil
 }
 
-func (r *Restream) enqueue(ctx context.Context, segments []provider.Segment) error {
+func (r *session) enqueue(ctx context.Context, segments []provider.Segment) error {
 	for _, segment := range segments {
 		select {
 		case r.segments <- segment:
@@ -77,12 +114,14 @@ func (r *Restream) enqueue(ctx context.Context, segments []provider.Segment) err
 			return fmt.Errorf("enqueue segments: %w", ctx.Err())
 		}
 	}
+
 	return nil
 }
 
-func (r *Restream) displayStats() {
+func (r *session) displayStats() {
 	r.stateMu.Lock()
 	defer r.stateMu.Unlock()
+
 	statsString := fmt.Sprintf("Streamed: %5.1fMB | Calculated Bandwidth: %4.1fMb/s",
 		float64(r.streamedBytes)/mbDivider, float64(r.currentBandwidth)/mbDivider)
 
@@ -93,8 +132,9 @@ func (r *Restream) displayStats() {
 	log.Printf("%s | Playlist Type: %s", statsString, r.SegmentProvider.Info())
 }
 
-func (r *Restream) detectStream(ctx context.Context, playlistURL, userAgent string, maxBandwidth uint32) (provider.Provider, error) {
+func (r *session) detectStream(ctx context.Context, playlistURL, userAgent string, maxBandwidth uint32) (provider.Provider, error) {
 	request := request.New(userAgent)
+
 	playlist, err := hls.GetPlaylist(ctx, request, playlistURL)
 	if err != nil {
 		return nil, fmt.Errorf("cannot get playlist: %w", err)

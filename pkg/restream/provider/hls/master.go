@@ -50,6 +50,10 @@ func (m *Master) Get(ctx context.Context, bandwidth uint32) ([]provider.Segment,
 	return m.media.Get(ctx, bandwidth)
 }
 
+func (m *Master) Complete() bool {
+	return m.media.Complete()
+}
+
 func (m *Master) selectVariant(streamSpeed uint32) error {
 	var targetVariant *m3u8.Variant
 
@@ -73,6 +77,7 @@ func (m *Master) selectVariant(streamSpeed uint32) error {
 		minDiff = diff
 		targetVariant = variant
 	}
+
 	if targetVariant == nil {
 		return fmt.Errorf("no stream variant fits bandwidth %d and maximum %d", streamSpeed, m.maxBandwidth)
 	}

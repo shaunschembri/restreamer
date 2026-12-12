@@ -6,11 +6,12 @@ import (
 )
 
 type Segment struct {
-	URL       string
-	KeyMethod string
-	KeyURL    string
-	IV        string
-	Duration  float64
+	URL        string
+	KeyMethod  string
+	KeyURL     string
+	KeyChanged bool
+	IV         string
+	Duration   float64
 }
 
 type Provider interface {
