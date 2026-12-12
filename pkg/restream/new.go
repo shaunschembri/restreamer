@@ -3,6 +3,7 @@ package restream
 import (
 	"context"
 	"io"
+	"sync"
 
 	"github.com/shaunschembri/restreamer/pkg/restream/provider"
 )
@@ -25,11 +26,14 @@ type Restream struct {
 	segments         chan provider.Segment
 	errors           chan error
 	decrypter        decrypter
+	stateMu          *sync.Mutex
+	decrypterInfo    string
 }
 
 func (r *Restream) init(ctx context.Context, playlistURL string) error {
 	r.segments = make(chan provider.Segment, 1024)
 	r.errors = make(chan error, 1024)
+	r.stateMu = &sync.Mutex{}
 
 	if r.MaxBandwidth == 0 {
 		r.MaxBandwidth = defaultBandwidth

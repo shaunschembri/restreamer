@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -18,8 +19,8 @@ var serverCmd = &cobra.Command{
 		http.HandleFunc("/", httpStream)
 
 		log.Printf("Starting HTTP server on %s", addr)
-
-		if err := http.ListenAndServe(addr, nil); err != nil {
+		server := &http.Server{Addr: addr, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second}
+		if err := server.ListenAndServe(); err != nil {
 			log.Fatalln(err)
 		}
 	},
@@ -38,13 +39,11 @@ func init() {
 func httpStream(writer http.ResponseWriter, request *http.Request) {
 	streamID := request.URL.Path[1:]
 
-	log.Printf("Starting to restream stream with id %s", streamID)
-
+	log.Printf("Starting to restream stream with id %q", streamID)
 	if err := start(request.Context(), writer, streamID); err != nil {
 		log.Println(err.Error())
-
 		return
 	}
 
-	log.Printf("Restream of stream with id %s stopped", streamID)
+	log.Printf("Restream of stream with id %q stopped", streamID)
 }

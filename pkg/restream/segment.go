@@ -3,6 +3,7 @@ package restream
 import (
 	"bufio"
 	"context"
+	"crypto/aes"
 	"errors"
 	"fmt"
 	"io"
@@ -22,15 +23,13 @@ func (r *Restream) getSegments(ctx context.Context) {
 			switch segment.KeyMethod {
 			case "AES-128":
 				r.decrypter = &aes128{
-					iv:         segment.IV,
-					keyURL:     segment.KeyURL,
-					bufferSize: decrypterBuffer,
-					request:    request.New(r.UserAgent),
+					iv:      segment.IV,
+					keyURL:  segment.KeyURL,
+					request: request.New(r.UserAgent),
 				}
 
 				if err := r.decrypter.init(ctx); err != nil {
 					r.errors <- fmt.Errorf("error initiating decrypter %s: %w", r.decrypter.info(), err)
-
 					return
 				}
 
@@ -39,13 +38,17 @@ func (r *Restream) getSegments(ctx context.Context) {
 			default:
 				r.decrypter = nil
 				r.errors <- fmt.Errorf("key method %s is not supported", segment.KeyMethod)
-
 				return
 			}
+			r.stateMu.Lock()
+			r.decrypterInfo = ""
+			if r.decrypter != nil {
+				r.decrypterInfo = r.decrypter.info()
+			}
+			r.stateMu.Unlock()
 
 			if err := r.writeSegment(ctx, segment.URL); err != nil {
 				r.errors <- err
-
 				return
 			}
 		}
@@ -54,7 +57,6 @@ func (r *Restream) getSegments(ctx context.Context) {
 
 func (r *Restream) writeSegment(ctx context.Context, url string) error {
 	request := request.New(r.UserAgent)
-
 	response, err := request.Do(ctx, url)
 	if err != nil {
 		return fmt.Errorf("request failed: %w", err)
@@ -67,27 +69,30 @@ func (r *Restream) writeSegment(ctx context.Context, url string) error {
 
 	reader := bufio.NewReaderSize(response.Body, r.ReadBufferSize)
 	startTime := time.Now()
-
 	if _, err := reader.Peek(r.ReadBufferSize); err != nil {
 		if !errors.Is(err, io.EOF) {
 			return fmt.Errorf("error filling buffer: %w", err)
 		}
 	}
-
+	r.stateMu.Lock()
 	r.currentBandwidth = uint32(float64(reader.Buffered()*8) / time.Since(startTime).Seconds())
+	r.stateMu.Unlock()
 
-	segmentSize := 0
 	writer := NewStreamWriter(ctx, r.Writer)
+	return r.copySegment(reader, writer)
+}
+
+func (r *Restream) copySegment(reader io.Reader, writer io.Writer) error {
 	buffer := make([]byte, decrypterBuffer)
+	var lastBlock []byte
 
 	for {
 		bytesRead, readErr := io.ReadFull(reader, buffer)
 		if errors.Is(readErr, io.EOF) {
 			break
 		}
-
-		if err != nil {
-			return fmt.Errorf("error reading stream: %w", err)
+		if unexpectedReadError(readErr) {
+			return fmt.Errorf("error reading stream: %w", readErr)
 		}
 
 		decryptedPayload, err := r.decrypt(buffer, bytesRead)
@@ -95,16 +100,63 @@ func (r *Restream) writeSegment(ctx context.Context, url string) error {
 			return fmt.Errorf("cannot decrypt: %w", err)
 		}
 
-		bytesWritten, err := writer.Write(decryptedPayload)
-		if err != nil {
-			return fmt.Errorf("error writing output: %w", err)
+		if r.decrypter != nil {
+			if err := r.writePayload(writer, lastBlock); err != nil {
+				return err
+			}
+			lastBlock = append(lastBlock[:0], decryptedPayload[len(decryptedPayload)-aes.BlockSize:]...)
+			decryptedPayload = decryptedPayload[:len(decryptedPayload)-aes.BlockSize]
 		}
-
-		r.streamedBytes += int64(bytesWritten)
-		segmentSize += bytesWritten
+		if err := r.writePayload(writer, decryptedPayload); err != nil {
+			return err
+		}
+	}
+	if r.decrypter != nil {
+		payload, err := unpad(lastBlock)
+		if err != nil {
+			return err
+		}
+		return r.writePayload(writer, payload)
 	}
 
 	return nil
+}
+
+func (r *Restream) writePayload(writer io.Writer, payload []byte) error {
+	if len(payload) == 0 {
+		return nil
+	}
+	written, err := writer.Write(payload)
+	r.stateMu.Lock()
+	r.streamedBytes += int64(written)
+	r.stateMu.Unlock()
+	if err != nil {
+		return fmt.Errorf("error writing output: %w", err)
+	}
+	if written != len(payload) {
+		return io.ErrShortWrite
+	}
+	return nil
+}
+
+func unexpectedReadError(err error) bool {
+	return err != nil && !errors.Is(err, io.ErrUnexpectedEOF)
+}
+
+func unpad(block []byte) ([]byte, error) {
+	if len(block) != aes.BlockSize {
+		return nil, errors.New("encrypted segment is empty")
+	}
+	padding := int(block[len(block)-1])
+	if padding == 0 || padding > aes.BlockSize {
+		return nil, errors.New("invalid PKCS#7 padding")
+	}
+	for _, b := range block[len(block)-padding:] {
+		if int(b) != padding {
+			return nil, errors.New("invalid PKCS#7 padding")
+		}
+	}
+	return block[:len(block)-padding], nil
 }
 
 func (r *Restream) decrypt(payload []byte, bytesRead int) ([]byte, error) {

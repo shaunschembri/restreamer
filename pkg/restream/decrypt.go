@@ -19,11 +19,10 @@ type decrypter interface {
 }
 
 type aes128 struct {
-	iv         string
-	keyURL     string
-	bufferSize int
-	request    request.Request
-	mode       cipher.BlockMode
+	iv      string
+	keyURL  string
+	request request.Request
+	mode    cipher.BlockMode
 }
 
 func (a *aes128) info() string {
@@ -37,9 +36,12 @@ func (a *aes128) init(ctx context.Context) error {
 	}
 	defer keyFileResponse.Body.Close()
 
-	key, err := io.ReadAll(keyFileResponse.Body)
+	key, err := io.ReadAll(io.LimitReader(keyFileResponse.Body, 17))
 	if err != nil {
 		return fmt.Errorf("cannot read key from %s: %w", a.keyURL, err)
+	}
+	if len(key) != 16 {
+		return fmt.Errorf("AES-128 key must contain 16 bytes, got %d", len(key))
 	}
 
 	block, err := aes.NewCipher(key)
@@ -47,9 +49,13 @@ func (a *aes128) init(ctx context.Context) error {
 		return fmt.Errorf("cannot create new AES cipher: %w", err)
 	}
 
-	iv, err := hex.DecodeString(fmt.Sprintf("%032s", strings.ReplaceAll(a.iv, "0x", "")))
+	ivText := strings.TrimPrefix(strings.TrimPrefix(a.iv, "0x"), "0X")
+	if len(ivText) == 0 || len(ivText) > 32 {
+		return fmt.Errorf("invalid AES-128 IV length %d", len(ivText))
+	}
+	iv, err := hex.DecodeString(fmt.Sprintf("%032s", ivText))
 	if err != nil {
-		return fmt.Errorf("cannot decode IV %s: %w", iv, err)
+		return fmt.Errorf("cannot decode IV %q: %w", a.iv, err)
 	}
 
 	a.mode = cipher.NewCBCDecrypter(block, iv)
@@ -63,25 +69,6 @@ func (a *aes128) decrypt(payload []byte) ([]byte, error) {
 		return nil, fmt.Errorf("payload size is not a multiple of %d", aes.BlockSize)
 	}
 
-	// Decrypt payload
 	a.mode.CryptBlocks(payload, payload)
-
-	// If last byte in payload is bigger then the block size (16) or the last byte
-	// is not a multiple of 4, then there is no padding and the entire decrypted payload
-	// is returned.
-	lastByte := int(payload[payloadSize-1])
-	if lastByte > aes.BlockSize || lastByte%4 != 0 {
-		return payload, nil
-	}
-
-	// As per PKCS#7 specification the last byte value will contain the number of bytes
-	// that were added as padding and all these extra bytes will have the same value as the
-	// last byte.
-	for _, paddingByte := range payload[payloadSize-lastByte:] {
-		if paddingByte != byte(lastByte) {
-			return payload, nil
-		}
-	}
-
-	return payload[:payloadSize-lastByte], nil
+	return payload, nil
 }

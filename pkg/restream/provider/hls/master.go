@@ -73,6 +73,9 @@ func (m *Master) selectVariant(streamSpeed uint32) error {
 		minDiff = diff
 		targetVariant = variant
 	}
+	if targetVariant == nil {
+		return fmt.Errorf("no stream variant fits bandwidth %d and maximum %d", streamSpeed, m.maxBandwidth)
+	}
 
 	parsedURI, err := m.media.request.ResolveReference(targetVariant.URI, m.playlist.referenceURL)
 	if err != nil {
