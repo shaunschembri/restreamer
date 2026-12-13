@@ -1,4 +1,4 @@
 .vscode
 dist/
 .tools/
-restreamer
+/restreamer

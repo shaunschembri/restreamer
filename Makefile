@@ -3,10 +3,13 @@ GOLANGCI_LINT_HOST := $(shell go env GOHOSTOS)-$(shell go env GOHOSTARCH)
 GOLANGCI_LINT_DIR := $(CURDIR)/.tools/golangci-lint/$(GOLANGCI_LINT_VERSION)/$(GOLANGCI_LINT_HOST)
 GOLANGCI_LINT := $(GOLANGCI_LINT_DIR)/golangci-lint
 
-.PHONY: build lint snapshot tag
+.PHONY: build test lint snapshot tag
 
 build:
 	@ go build -o restreamer -ldflags="-s -w" cmd/restreamer/main.go
+
+test:
+	@ go test ./...
 
 lint: $(GOLANGCI_LINT)
 	@ "$(GOLANGCI_LINT)" run --fix
