@@ -16,7 +16,7 @@ This application enables media players with limited or no support for HLS to pla
 
 ### Using restreamer over HTTP
 - Execute `restreamer server`
-- Initiate playback on your media player of choice by streaming from `http://ip-address:port/stream-id` Example `http://localhost:1230/nasatv1`
+- Initiate playback on your media player of choice by streaming from `http://ip-address:port/stream-id` Example `http://localhost:1230/oceans`
 
 Available options for `server` sub-command are
 
@@ -27,7 +27,7 @@ Available options for `server` sub-command are
 ```
 
 ### Using restreamer to download to local storage
-Execute `restreamer download -s nasatv1 -t 1h` which would stream the channel for 1 hour and store all segments as a single file in the path provided.
+Execute `restreamer download -s oceans -t 1h` which would stream the channel for 1 hour and store all segments as a single file in the path provided.
 
 WARNING: While there is no technical limitation to use `restreamer` over the public internet, this is strongly not recommended due to the lack of secure transport (HTTPS) and authentication in the implementation.  However, it is very possible to re-stream over a LAN where the lack of security is not an issue. 
 
@@ -78,9 +78,9 @@ import (
 )
 
 func main() {
-	file, err := os.Create("nasatv1.ts")
+	file, err := os.Create("oceans.ts")
 	if err != nil {
-		log.Fatalln("Error: cannot open file nasatv1.ts for writing")
+		log.Fatalln("Error: cannot open file oceans.ts for writing")
 	}
 
 	restreamer := restream.Restream{
