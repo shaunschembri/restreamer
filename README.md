@@ -1,76 +1,77 @@
 # Restreamer
 
-Simple golang application that downloads the media segments from an [HTTP Live Streaming (HLS)](https://en.wikipedia.org/wiki/HTTP_Live_Streaming) and streams the segments over an HTTP connection or stores them to disk as a single file.  It is written in Go which makes it extremely portable and uses little system resources which makes it ideal to be used on embedded devices where resources are limited (ex TV set top boxes).
-
-This application enables media players with limited or no support for HLS to play these streams as many media players are able to play a stream sourced through a single HTTP connection. Alternatively the stream can be saved to a storage device and viewed as any other media file, possibly even while downloading as a time-shifted programme.
+Restreamer is a Go application that downloads media segments from live and on-demand [HTTP Live Streaming (HLS)](https://en.wikipedia.org/wiki/HTTP_Live_Streaming) playlists. It writes the segments in order to a single HTTP response or file so players that lack HLS support can play compatible streams. The output keeps the source segment format.
 
 ## Features
-- Support non-encrypted and AES128 encrypted streams
-- Automatically detects if the M3U8 contains a master or media playlist
-- Automatic selection of a stream variant from the master playlist depending on the available bandwidth
+
+- Supports unencrypted and AES-128 encrypted streams.
+- Automatically detects master and media playlists.
+- Selects the highest-bandwidth variant that fits both the measured throughput and the configured maximum.
 
 ## Quick Start Guide
-- Download `restreamer` binary for you target system. Pre-build binaries are available [here](https://github.com/shaunschembri/restreamer/releases) alternatively build from source following the [Building restreamer](#building-restreamer) section.
-- Edit [restreamer.yaml](configs/restreamer.yaml) and add the M3U8 URLs for the streams you like to use, giving each URL a unique stream id.
-- Save the config on the target system.  By default the config file is expected to be in  `$HOME\.restreamer` but this can be stored in any accessible path and passed using the `--config` argument.
+
+1. Download and extract the archive for your system from [GitHub Releases](https://github.com/shaunschembri/restreamer/releases), or [build from source](#building-restreamer).
+2. Copy the sample [restreamer.yaml](configs/restreamer.yaml) to `~/.restreamer/restreamer.yaml` in your home directory. Add your M3U8 URLs under `streams`, with a unique ID for each. The sample includes a stream named `oceans`.
+3. Run either command below. If you saved the file elsewhere, pass its path with `--config`, for example `restreamer --config ./restreamer.yaml server`.
+
+The commands assume `restreamer` is on your PATH. From the directory containing the binary, you can invoke it as `./restreamer` (`.\restreamer.exe` in PowerShell).
 
 ### Using restreamer over HTTP
-- Execute `restreamer server`
-- Initiate playback on your media player of choice by streaming from `http://ip-address:port/stream-id` Example `http://localhost:1230/oceans`
 
-Available options for `server` sub-command are
+Run `restreamer server`, then open `http://127.0.0.1:1230/oceans` in your media player. Use the configured stream ID as the URL path.
 
-```
-  -h, --help                  help for server
-  -a, --http-address string   http server bind address (default "127.0.0.1")
-  -p, --http-port int         http server listening port (default 1230)
-```
+The server listens on localhost by default. To stream to another device on a trusted LAN, set `--http-address` (or `server.address` in the YAML file) to the host's LAN IP and use that IP in the playback URL. Set the port with `--http-port` (or `server.port`). The built-in server uses plain HTTP without authentication, so keep it off the public internet.
 
 ### Using restreamer to download to local storage
-Execute `restreamer download -s oceans -t 1h` which would stream the channel for 1 hour and store all segments as a single file in the path provided.
 
-WARNING: While there is no technical limitation to use `restreamer` over the public internet, this is strongly not recommended due to the lack of secure transport (HTTPS) and authentication in the implementation.  However, it is very possible to re-stream over a LAN where the lack of security is not an issue. 
-
-Available options for download sub-command are
-
+```sh
+restreamer download --stream-id oceans --duration 1h
 ```
-  -d, --download-path string   path to store downloaded media (default ".")
-  -t, --duration duration      stream duration (default 12h0m0s)
-  -f, --filename string        filename of downloaded media
-  -h, --help                   help for download
-  -s, --stream-id string       stream id
-```
+
+`--stream-id` (`-s`) is required. `--duration` (`-t`) limits elapsed download time and defaults to 12 hours. The download can finish sooner if it reaches the end of the playlist.
+
+By default, the output is named `<stream-id>_<unix-timestamp>.ts` and saved in the current directory. Use `--download-path` (`-d`) or the YAML key `download.path` to choose an existing directory for the generated file. An explicit `--filename` (`-f`) overrides that directory and the generated name. For example, `--filename ./recordings/oceans.ts` writes to that exact path.
 
 ### Global flags
-Both of the sub-commands can also control some parameters of `restreamer` library.  These commands are
 
-```
-  -c, --config string         config file
-  -m, --max-bandwidth float   max bandwidth in mb/sec (default 10)
-  -b, --read-buffer float     read buffer in mb (default 1)
-```
+| Flag | Purpose | Default |
+| --- | --- | --- |
+| `-c`, `--config` | Path to the config file | `~/.restreamer/restreamer.yaml` |
+| `-m`, `--max-bandwidth` | Maximum HLS variant bandwidth in mebibits per second (Mibit/s) | `10` |
+| `-b`, `--read-buffer` | Segment read buffer size in mebibytes (MiB) | `1` |
+
+Explicit flags override their matching YAML settings. Run `restreamer server --help` or `restreamer download --help` to see all options.
 
 ## Building restreamer
-- Install Go `v1.26` or later. You can obtain the binaries for your operating system from [here](https://go.dev/dl/).
-- Clone this repo with `git clone https://github.com/shaunschembri/restreamer`
-- Execute `go build -o restreamer cmd/restreamer/main.go` to create a binary that can be executed on your local machine.
-- To build for a different system set the `GOOS`, `GOARCH` and other target specific environmental variables before executing the above command.  The complete list of valid combinations can be found [here](https://golang.org/doc/install/source#environment).  Example to build for an ARM linux set-top box you need to execute `GOOS=linux GOARCH=arm GOARM=6 go build...`
+
+Install [Go 1.26.0 or later](https://go.dev/dl/), then run the following commands.
+
+```sh
+git clone https://github.com/shaunschembri/restreamer
+cd restreamer
+go build -o restreamer ./cmd/restreamer
+```
+
+On Windows, use `go build -o restreamer.exe ./cmd/restreamer`. For a cross-build targeting Linux ARMv6 with hardware floating point, run `GOOS=linux GOARCH=arm GOARM=6 go build -o restreamer ./cmd/restreamer`. See the [Go documentation for supported targets](https://go.dev/doc/install/source#environment).
+
+Run the test suite with `go test ./...` or `make test`.
 
 ## Releases
 
-Push a version tag such as `v0.9.2` to build and publish a GitHub release. The tag determines the version; commits do not need a particular format. Release notes list commits since the previous version tag.
+Push a version tag such as `v0.9.2` to run the tests and publish a GitHub release. The tag determines the version. Release notes list commits since the previous version tag.
 
-Release archives cover Linux (386, amd64, armv5, armv6, armv7, arm64, mips and mipsle), Windows (386, amd64 and arm64), and macOS (amd64 and arm64). Linux MIPS archives are provided in hard-float and soft-float variants; select the one supported by your device. Linux ARMv5 uses software floating point; ARMv6 and ARMv7 use hardware floating point. Each release includes SHA-256 checksums. With GoReleaser v2 installed, run `make snapshot` to build the same archives locally without publishing them.
+The current release workflow builds archives for Linux (386, amd64, armv5, armv6, armv7, arm64, mips and mipsle), Windows (386, amd64 and arm64), and macOS (amd64 and arm64). Linux MIPS archives come in hard-float and soft-float variants. Linux ARMv5 uses software floating point, while ARMv6 and ARMv7 use hardware floating point. Each release includes SHA-256 checksums. With GoReleaser v2 installed, run `make snapshot` to build the same archives locally without publishing them.
 
 ## Using the library in your code
 
-All the heavy lifting happens in the [restreamer](https://github.com/shaunschembri/restreamer/tree/main/pkg/restream) package and the stream is returned to the calling code through an `io.Writer` so it can be easily consumed by other applications.  While the [restreamer app](https://github.com/shaunschembri/restreamer/tree/main/internal/restreamer) is a complete and simple enough example an ever simpler example to download a stream to disk is shown below
+The [restream package](pkg/restream) writes segments to the `io.Writer` you provide. Pass a context to `Start` to control how long it runs. The example below saves the same on-demand stream used by the sample config.
 
 ```go
 package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"os"
 
@@ -80,24 +81,26 @@ import (
 func main() {
 	file, err := os.Create("oceans.ts")
 	if err != nil {
-		log.Fatalln("Error: cannot open file oceans.ts for writing")
+		log.Fatal(err)
 	}
 
 	restreamer := restream.Restream{
 		Writer: file,
 	}
 
-	if err := restreamer.Start(context.Background(), "https://ntv1.akamaized.net/hls/live/2014075/NASA-NTV1-HLS/master.m3u8"); err != nil {
-		log.Fatalln(err)
+	streamErr := restreamer.Start(context.Background(), "https://playertest.longtailvideo.com/adaptive/oceans_aes/oceans_aes.m3u8")
+	if err := errors.Join(streamErr, file.Close()); err != nil {
+		log.Fatal(err)
 	}
 }
 ```
 
 ## Future work
+
 - Support remuxing of the output stream, making it possible to add subtitles and audio streams provided through separate segments.
-- Support other [Adaptive Bitrate Streaming](https://en.wikipedia.org/wiki/Adaptive_bitrate_streaming) systems like [MPEG-DASH](https://en.wikipedia.org/wiki/Dynamic_Adaptive_Streaming_over_HTTP). The code has been on propose developed to be generic enough to support other systems that break down the video stream in multiple segments.
+- Support other adaptive streaming formats such as [MPEG-DASH](https://en.wikipedia.org/wiki/Dynamic_Adaptive_Streaming_over_HTTP).
 - Support `SAMPLE-AES` encryption, provided a good example not tied with a proprietary DRM system is available.
-- Cover all code with a comprehensive test suite.
 
 ## License
-Licensed under the [3-Clause BSD License](LICENSE.txt)
+
+Licensed under the [3-Clause BSD License](LICENSE.txt).
